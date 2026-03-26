@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniCheck — Your Results</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .result-hero { padding-top:3rem; }
+    .radar-wrap  { max-width:340px; margin:0 auto 2rem; }
+    canvas#radar { width:100%;height:auto; }
+
+    .breakdown-row {
+      display:flex;align-items:center;gap:1rem;
+      background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+      padding:1rem 1.5rem;margin-bottom:.6rem;
+    }
+    .breakdown-icon { font-size:1.3rem;width:36px;text-align:center; }
+    .breakdown-body { flex:1; }
+    .breakdown-body .name { font-size:.85rem;font-weight:500;margin-bottom:.3rem; }
+    .breakdown-score { font-family:var(--font-head);font-size:1.6rem;min-width:56px;text-align:right; }
+
+    .action-row { display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;margin:1.5rem 0; }
+
+    .confetti-dot {
+      position:fixed;border-radius:50%;pointer-events:none;animation:fall linear forwards;
+    }
+    @keyframes fall {
+      0%   { transform:translateY(-10px) rotate(0deg);   opacity:1; }
+      100% { transform:translateY(100vh)  rotate(720deg); opacity:0; }
+    }
+  </style>
+</head>
+<body>
+<div class="glow-orb orb1" style="opacity:.12"></div>
+<div class="glow-orb orb2" style="opacity:.1"></div>
+
+<div class="app-shell">
+  <header class="header">
+    <a href="/" class="logo" style="text-decoration:none">CogniCheck</a>
+    <div class="disclaimer-badge">⚕ Not a medical diagnosis tool</div>
+  </header>
+
+  <section class="result-hero slide-up">
+    <div id="risk-badge-wrap" style="margin-bottom:.5rem;"></div>
+    <div class="big-score" id="big-score">—</div>
+    <div class="big-score-label">Cognitive Score</div>
+  </section>
+
+  <!-- per-domain metrics -->
+  <div class="result-grid fade-in" id="metric-grid" style="opacity:0">
+    <div class="result-metric">
+      <div class="metric-icon">🧠</div>
+      <div class="metric-score" id="m-memory" style="color:var(--accent)">—</div>
+      <div class="metric-label">Memory</div>
+      <div class="score-bar-wrap"><div class="score-bar-bg"><div class="score-bar-fg" id="bar-memory" style="width:0;background:var(--accent)"></div></div></div>
+    </div>
+    <div class="result-metric">
+      <div class="metric-icon">🗣️</div>
+      <div class="metric-score" id="m-speech" style="color:var(--accent2)">—</div>
+      <div class="metric-label">Speech</div>
+      <div class="score-bar-wrap"><div class="score-bar-bg"><div class="score-bar-fg" id="bar-speech" style="width:0;background:var(--accent2)"></div></div></div>
+    </div>
+    <div class="result-metric">
+      <div class="metric-icon">👁️</div>
+      <div class="metric-score" id="m-eye" style="color:#22c55e">—</div>
+      <div class="metric-label">Visual Attention</div>
+      <div class="score-bar-wrap"><div class="score-bar-bg"><div class="score-bar-fg" id="bar-eye" style="width:0;background:#22c55e"></div></div></div>
+    </div>
+  </div>
+
+  <!-- breakdown bars -->
+  <div style="max-width:680px;width:100%;padding:0 2rem;margin-bottom:1.5rem;" class="fade-in" id="breakdown-wrap" style="opacity:0">
+    <h3 style="font-family:var(--font-head);font-size:1rem;margin-bottom:1rem;color:var(--muted);">Score Breakdown</h3>
+    <div class="breakdown-row">
+      <div class="breakdown-icon">🧠</div>
+      <div class="breakdown-body">
+        <div class="name">Memory Recall</div>
+        <div class="score-bar-wrap" style="margin:0"><div class="score-bar-bg"><div class="score-bar-fg" id="bd-memory" style="width:0;background:var(--accent)"></div></div></div>
+      </div>
+      <div class="breakdown-score" id="bd-memory-val" style="color:var(--accent)">—</div>
+    </div>
+    <div class="breakdown-row">
+      <div class="breakdown-icon">🗣️</div>
+      <div class="breakdown-body">
+        <div class="name">Verbal Fluency</div>
+        <div class="score-bar-wrap" style="margin:0"><div class="score-bar-bg"><div class="score-bar-fg" id="bd-speech" style="width:0;background:var(--accent2)"></div></div></div>
+      </div>
+      <div class="breakdown-score" id="bd-speech-val" style="color:var(--accent2)">—</div>
+    </div>
+    <div class="breakdown-row">
+      <div class="breakdown-icon">👁️</div>
+      <div class="breakdown-body">
+        <div class="name">Visual Attention</div>
+        <div class="score-bar-wrap" style="margin:0"><div class="score-bar-bg"><div class="score-bar-fg" id="bd-eye" style="width:0;background:#22c55e"></div></div></div>
+      </div>
+      <div class="breakdown-score" id="bd-eye-val" style="color:#22c55e">—</div>
+    </div>
+  </div>
+
+  <!-- summary -->
+  <div class="summary-card fade-in" id="summary-card" style="opacity:0">
+    <div class="summary-box">
+      <h3 id="summary-title">Analysis</h3>
+      <p id="summary-text">Loading…</p>
+      <div class="rec-box">
+        <div class="rec-icon">💡</div>
+        <p id="rec-text">Loading…</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- actions -->
+  <div class="action-row fade-in" style="opacity:0" id="action-row">
+    <a href="/test" class="btn btn-primary">Retake Assessment</a>
+    <a href="/"     class="btn btn-ghost">← Home</a>
+  </div>
+
+  <div class="disclaimer-footer fade-in">
+    ⚠ <strong>Medical Disclaimer:</strong> CogniCheck is a demonstration and educational tool only.
+    These results are <em>not</em> a clinical diagnosis. Please consult a qualified healthcare
+    professional for any concerns about cognitive health.
+  </div>
+</div>
+
+<script>
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const memory = parseInt(params.get("memory") || 70);
+  const speech = parseInt(params.get("speech") || 70);
+  const eye    = parseInt(params.get("eye")    || 70);
+
+  const res  = await fetch("/analyze", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ memory_score:memory, speech_score:speech, eye_score:eye })
+  });
+  const d = await res.json();
+
+  // big score counter animation
+  const bigEl = document.getElementById("big-score");
+  let cur = 0;
+  const target = d.cognitive_score;
+  const step = Math.ceil(target / 40);
+  const ticker = setInterval(() => {
+    cur = Math.min(cur + step, target);
+    bigEl.textContent = cur;
+    if (cur >= target) clearInterval(ticker);
+  }, 30);
+
+  // risk badge
+  const riskColors = { low:"low", moderate:"moderate", high:"high" };
+  const riskEmoji  = { low:"✅", moderate:"⚠️", high:"🔴" };
+  document.getElementById("risk-badge-wrap").innerHTML =
+    `<div class="risk-badge ${riskColors[d.risk_code]}">${riskEmoji[d.risk_code]} ${d.risk} Cognitive Risk</div>`;
+
+  // fade in metrics
+  setTimeout(() => {
+    const grid = document.getElementById("metric-grid");
+    grid.style.opacity = "1"; grid.style.transition = "opacity .6s";
+
+    document.getElementById("m-memory").textContent = d.memory_score;
+    document.getElementById("m-speech").textContent = d.speech_score;
+    document.getElementById("m-eye").textContent    = d.eye_score;
+
+    setTimeout(() => {
+      document.getElementById("bar-memory").style.width = d.memory_score + "%";
+      document.getElementById("bar-speech").style.width = d.speech_score + "%";
+      document.getElementById("bar-eye").style.width    = d.eye_score    + "%";
+    }, 200);
+  }, 600);
+
+  // breakdown
+  setTimeout(() => {
+    const bw = document.getElementById("breakdown-wrap");
+    bw.style.opacity = "1"; bw.style.transition = "opacity .6s";
+
+    document.getElementById("bd-memory-val").textContent = d.memory_score;
+    document.getElementById("bd-speech-val").textContent = d.speech_score;
+    document.getElementById("bd-eye-val").textContent    = d.eye_score;
+
+    setTimeout(() => {
+      document.getElementById("bd-memory").style.width = d.memory_score + "%";
+      document.getElementById("bd-speech").style.width = d.speech_score + "%";
+      document.getElementById("bd-eye").style.width    = d.eye_score    + "%";
+    }, 200);
+  }, 1000);
+
+  // summary
+  setTimeout(() => {
+    const sc = document.getElementById("summary-card");
+    sc.style.opacity = "1"; sc.style.transition = "opacity .6s";
+    document.getElementById("summary-title").textContent =
+      d.risk_code === "low" ? "Healthy Indicators" :
+      d.risk_code === "moderate" ? "Mild Variations Detected" : "Attention Required";
+    document.getElementById("summary-text").textContent = d.summary;
+    document.getElementById("rec-text").textContent     = d.recommendation;
+  }, 1400);
+
+  // actions
+  setTimeout(() => {
+    const ar = document.getElementById("action-row");
+    ar.style.opacity = "1"; ar.style.transition = "opacity .6s";
+  }, 1700);
+
+  // confetti for low risk
+  if (d.risk_code === "low") {
+    const colors = ["#4f9cf9","#7b5cf9","#22c55e","#f59e0b","#fff"];
+    for (let i = 0; i < 60; i++) {
+      setTimeout(() => {
+        const el = document.createElement("div");
+        el.className = "confetti-dot";
+        const size = 6 + Math.random() * 8;
+        el.style.cssText = `
+          width:${size}px;height:${size}px;
+          background:${colors[Math.floor(Math.random()*colors.length)]};
+          left:${Math.random()*100}vw;
+          top:-12px;
+          animation-duration:${1.5+Math.random()*2}s;
+          animation-delay:0s;
+        `;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 4000);
+      }, i * 40);
+    }
+  }
+})();
+</script>
+</body>
+</html>
